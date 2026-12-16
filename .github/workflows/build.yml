@@ -1,0 +1,48 @@
+name: Build Fayrooz APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+
+      - name: Generate Android platform files
+        run: |
+          flutter create --platforms=android --project-name fayrooz_live_translator --org com.fayrooz.translator .
+          rm -rf test
+
+      - name: Copy custom Android native files and configure Gradle
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/fayrooz/translator
+          cp -r native_android/kotlin/* android/app/src/main/kotlin/com/fayrooz/translator/
+          cp native_android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          python3 native_android/patch_gradle.py
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fayrooz-Live-Translator-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
